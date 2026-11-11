@@ -12,6 +12,8 @@
 (load (or (uiop:getenv "DSL_KIT_LOAD")
           "/usr/local/lib/domain-specific-language-lisp/load.lisp"))
 (use-package :dsl-kit)
+(load (merge-pathnames "state.lisp"
+                       (or *load-truename* *default-pathname-defaults*)))
 (load (merge-pathnames "card-kit.lisp"
                        (or *load-truename* *default-pathname-defaults*)))
 
