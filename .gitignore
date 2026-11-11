@@ -8,3 +8,6 @@ Project_Vault_knowledge
 .worktrees/
 lisp/style.css
 domain-specific-language-lisp
+lisp/osd-style.css
+lisp/context-menu-style.css
+lisp/libastal-shim.so
