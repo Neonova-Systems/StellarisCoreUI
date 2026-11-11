@@ -58,7 +58,7 @@
   "Starts the pointer-leave poll once the menu is mapped.")
 
 (cffi:defcallback context-map :void ((window :pointer) (data :pointer))
-  (declare (ignore window data))
+  (declare (ignore data))
   (when *context-close-poll*
     (funcall *context-close-poll*)))
 
@@ -209,10 +209,12 @@ A 30 ms poll closes the window when the pointer leaves it, as the TSX does."
                             (- (+ monitor-y monitor-height) 220)))
            (margin-x (max 0 (- (or cursor-x 0) monitor-x)))
            (margin-y (max 0 (- (or cursor-y 0) monitor-y)))
+           (menu-height (+ 16 (* 46 (max 1 (length commands)))))
            (window (make-layer-window application
                                       :name "context-menu"
                                       :namespace "context-menu"
                                       :width width
+                                      :height menu-height
                                       :keymode *keymode-on-demand*
                                       :anchor (logior (if flip-right
                                                           *anchor-right*
@@ -250,17 +252,18 @@ A 30 ms poll closes the window when the pointer leaves it, as the TSX does."
           (set-introspection-property entry 'halign (gir:nget gtk "Align" :fill))
           (let ((title-row (with-introspection-box (title-row entry gtk)
                               :horizontal)))
-            (declare (ignorable title-row))
             (let ((title (with-introspection-label (title gtk
                                                         (menu-command-name command))
                            :halign :start)))
               (gir:invoke (title 'add-css-class) "title")
-              (set-introspection-property title 'hexpand t))
+              (set-introspection-property title 'hexpand t)
+              (append-introspection-children title-row title))
             (when (plusp (length (menu-command-keybind command)))
               (let ((keybind (with-introspection-label
                                  (keybind gtk (menu-command-keybind command))
                                :halign :start)))
-                (gir:invoke (keybind 'add-css-class) "keybind"))))
+                (gir:invoke (keybind 'add-css-class) "keybind")
+                (append-introspection-children title-row keybind))))
           (when (plusp (length (menu-command-description command)))
             (make-entry entry "DESC" (menu-command-description command)
                         :orientation :horizontal))
