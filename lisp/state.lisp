@@ -237,22 +237,21 @@ A missing or unreadable file is written back with the default, like the TSX."
 (defun cache-path (file-name)
   (merge-pathnames file-name *cache-dir*))
 
-(defun monitor-cache-file (file-name callback)
-  "Call CALLBACK whenever FILE-NAME in the cache directory changes.
+(defun monitor-cache-file (file-name callback &key (interval-ms 500))
+  "Call CALLBACK when FILE-NAME in the cache directory changes.
 
-Returns the GFileMonitor. Polling is avoided; the kernel reports the change."
-  (let* ((file (gir:invoke (gio "File" 'new-for-path)
-                           (namestring (cache-path file-name))))
-         (monitor (gir:invoke (file 'monitor-file)
-                              (gir:nget gio "FileMonitorFlags" :none)
-                              (cffi:null-pointer))))
-    (when monitor
-      (connect-introspection-signal
-       monitor "changed"
-       (lambda (&rest arguments)
-         (declare (ignore arguments))
-         (funcall callback))))
-    monitor))
+The modification time is polled, which needs no GFile: g_file_new_for_path is
+a namespace function that the binding does not expose as a class constructor."
+  (let ((path (cache-path file-name))
+        (last nil))
+    (setf last (ignore-errors (file-write-date path)))
+    (add-repeating-timeout
+     interval-ms
+     (lambda ()
+       (let ((now (ignore-errors (file-write-date path))))
+         (unless (eql now last)
+           (setf last now)
+           (when now (funcall callback))))))))
 
 ;;;; --- global state -------------------------------------------------------
 
