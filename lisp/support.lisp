@@ -93,6 +93,17 @@ freeze the window."
   (funcall (trampoline-function data))
   t)
 
+(cffi:defcallback timeout-once-callback :boolean ((data :pointer))
+  (funcall (trampoline-function data))
+  nil)
+
+(defun add-timeout (delay-ms function)
+  "Call FUNCTION once after DELAY-MS on the main loop and return the source id."
+  (gir:invoke (glib 'timeout-add) 0 delay-ms
+              (cffi:callback timeout-once-callback)
+              (make-trampoline function)
+              (cffi:callback destroy-nothing)))
+
 (defun add-repeating-timeout (interval-ms function)
   "Call FUNCTION every INTERVAL-MS on the main loop and return the source id."
   (gir:invoke (glib 'timeout-add) 0 interval-ms
