@@ -51,8 +51,22 @@
 
 ;;;; --- async plumbing -----------------------------------------------------
 
+(defparameter *trampoline-lock* (sb-thread:make-mutex :name "trampoline")
+  "Guards gir:*trampolines*, which is a plain hash table.
+
+add-idle runs on worker threads, so two threads can create a trampoline at
+once. Without the lock an entry can be lost and the callback then calls NIL.")
+
+(defun make-trampoline (function)
+  (sb-thread:with-mutex (*trampoline-lock*)
+    (gir:make-trampoline function)))
+
+(defun trampoline-function (pointer)
+  (sb-thread:with-mutex (*trampoline-lock*)
+    (gir:trampoline-get-function pointer)))
+
 (cffi:defcallback idle-callback :boolean ((data :pointer))
-  (funcall (gir:trampoline-get-function data))
+  (funcall (trampoline-function data))
   nil)
 
 (cffi:defcallback destroy-nothing :void ((data :pointer))
@@ -62,7 +76,7 @@
   "Run FUNCTION on the main loop and return the source id."
   (gir:invoke (glib 'idle-add) 0
               (cffi:callback idle-callback)
-              (gir:make-trampoline function)
+              (make-trampoline function)
               (cffi:callback destroy-nothing)))
 
 (defun run-command-async (command callback)
@@ -76,14 +90,14 @@ freeze the window."
        (add-idle (lambda () (funcall callback output)))))))
 
 (cffi:defcallback timeout-callback :boolean ((data :pointer))
-  (funcall (gir:trampoline-get-function data))
+  (funcall (trampoline-function data))
   t)
 
 (defun add-repeating-timeout (interval-ms function)
   "Call FUNCTION every INTERVAL-MS on the main loop and return the source id."
   (gir:invoke (glib 'timeout-add) 0 interval-ms
               (cffi:callback timeout-callback)
-              (gir:make-trampoline function)
+              (make-trampoline function)
               (cffi:callback destroy-nothing)))
 
 ;;;; --- sparkline ----------------------------------------------------------
@@ -177,7 +191,7 @@ freeze the window."
     (append-introspection-children column label area)
     (gir:invoke (area 'set-draw-func)
                 (cffi:callback draw-sparkline)
-                (gir:make-trampoline sparkline)
+                (make-trampoline sparkline)
                 (cffi:callback destroy-nothing))
     sparkline))
 

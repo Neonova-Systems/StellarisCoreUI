@@ -12,6 +12,8 @@
 (load (or (uiop:getenv "DSL_KIT_LOAD")
           "/usr/local/lib/domain-specific-language-lisp/load.lisp"))
 (use-package :dsl-kit)
+(load (merge-pathnames "card-kit.lisp"
+                       (or *load-truename* *default-pathname-defaults*)))
 
 (define-introspection-namespaces
   (gtk "Gtk" "4.0")
@@ -21,15 +23,6 @@
 
 (defparameter *network* (gir:invoke (network-namespace 'get-default)))
 (defparameter *wifi* (gir:invoke (*network* 'get-wifi)))
-
-(defparameter *asset-dir*
-  (merge-pathnames #P"../assets/"
-                   (or *load-truename* *default-pathname-defaults*)))
-
-(defparameter *style-path*
-  (merge-pathnames "style.css"
-                   (make-pathname :name nil :type nil
-                                  :defaults *load-truename*)))
 
 (defparameter *noise-grid-paths*
   (list (namestring (merge-pathnames "NoiseGrid-variant1.svg" *asset-dir*))
@@ -41,19 +34,6 @@
   ("UNKNOWN" "AD-HOC" "MANAGED" "ACCESS POINT" "MESH"))
 
 ;;;; --- shell data ---------------------------------------------------------
-
-(defun run-command (command)
-  "Run COMMAND through dash and return its output, uppercased and trimmed.
-
-Returns \"-\" when the command fails, so a missing tool shows a dash instead of
-an empty label."
-  (handler-case
-      (string-upcase
-       (string-trim '(#\Space #\Tab #\Newline)
-                    (uiop:run-program (list "dash" "-c" command)
-                                      :output :string
-                                      :ignore-error-status t)))
-    (error () "-")))
 
 (defun wifi-field (property-name &optional (default-value "-"))
   (read-introspection-property *wifi* property-name default-value))
@@ -125,93 +105,16 @@ an empty label."
 
 ;;;; --- image cycle --------------------------------------------------------
 
-(cffi:defcallback cycle-image-callback :boolean ((data :pointer))
-  (funcall (gir:trampoline-get-function data))
-  t)
-
 (defun start-image-cycle (picture paths)
   "Swap PICTURE between PATHS every 500 ms, like the AGS interval."
   (let ((index 0))
-    (gir:invoke (glib 'timeout-add) 0 500
-                (cffi:callback cycle-image-callback)
-                (gir:make-trampoline
-                 (lambda ()
-                   (setf index (mod (1+ index) (length paths)))
-                   (call-introspection-method picture 'set-filename
-                                              (nth index paths))))
-                (cffi:callback gir:destroy-trampoline))))
+    (add-repeating-timeout
+     500
+     (lambda ()
+       (setf index (mod (1+ index) (length paths)))
+       (call-introspection-method picture 'set-filename (nth index paths))))))
 
 ;;;; --- widgets ------------------------------------------------------------
-
-(defun make-entry (parent entry-name entry-value
-                   &key (orientation :vertical) important copyable)
-  "NAME: over VALUE, or beside it when ORIENTATION is :horizontal.
-
-Mirrors helper/create-entry-content.tsx. IMPORTANT adds the ornament before
-the name; COPYABLE marks the value and copies it on click."
-  (let* ((horizontal (eq orientation :horizontal))
-         (row (with-introspection-box (row parent gtk) orientation
-                :spacing (if horizontal 3 1)))
-         (name-row (with-introspection-box (name-row row gtk)
-                     :horizontal :spacing 2))
-         (value-row (with-introspection-box (value-row row gtk)
-                      :horizontal :spacing 4)))
-    (set-introspection-property name-row 'halign (gir:nget gtk "Align" :start))
-    (set-introspection-property value-row 'halign (gir:nget gtk "Align" :start))
-    (when important
-      (append-introspection-children
-       name-row
-       (make-introspection-image gtk
-                                 (namestring (merge-pathnames
-                                              "ornament/ornament5.svg"
-                                              *asset-dir*))
-                                 :pixel-size 9
-                                 :css-class "filter-bright")))
-    (append-introspection-children
-     name-row
-     (with-introspection-label (name-label gtk (format nil "~a:" entry-name))
-       :halign :start
-       :css-classes '("alt-start-animation")))
-    (let ((value-label
-            (with-introspection-label (value-label gtk (or entry-value ""))
-              :halign :start
-              :css-classes (if copyable
-                               '("value" "start-animation" "copyable")
-                               '("value" "start-animation")))))
-      (set-introspection-property value-label 'hexpand t)
-      (when copyable
-        (let ((gesture (gir:invoke (gtk "GestureClick" 'new))))
-          (connect-introspection-signal
-           gesture "pressed"
-           (lambda (&rest arguments)
-             (declare (ignore arguments))
-             (let* ((display (gir:invoke (gtk "Display" 'get-default)))
-                    (clipboard (gir:invoke (display 'get-clipboard))))
-               (gir:invoke (clipboard 'set-text) (or entry-value "")))))
-          (gir:invoke (value-label 'add-controller) gesture)))
-      (append-introspection-children value-row value-label))
-    row))
-
-(defun make-panel (parent)
-  "The header row: indicator, decoration image, name. Like create-panel.tsx."
-  (let ((panel (with-introspection-box (panel parent gtk)
-                 :horizontal :css-class "panel")))
-    (let ((indicator (with-introspection-box (indicator panel gtk) :horizontal)))
-      (set-introspection-property indicator 'width-request 5)
-      (gir:invoke (indicator 'add-css-class) "panel-active"))
-    (let ((overlay (with-introspection-box (overlay panel gtk) :horizontal)))
-      (let ((content (with-introspection-box (content overlay gtk)
-                       :horizontal :spacing 5 :css-class "content")))
-        (append-introspection-children
-         content
-         (make-introspection-image gtk
-                                   (namestring (merge-pathnames
-                                                "decoration.svg" *asset-dir*))
-                                   :pixel-size 16)
-         (with-introspection-label (title gtk "NETWORK") :halign :start))
-        (let ((spacer (with-introspection-box (spacer content gtk) :horizontal)))
-          (set-introspection-property spacer 'hexpand t))))
-    panel))
 
 (defun make-overlay-entry-box (overlay &key halign valign css-classes spacing
                                             (orientation :horizontal))
@@ -227,13 +130,9 @@ the name; COPYABLE marks the value and copies it on click."
     (add-introspection-overlay-child overlay box)
     box))
 
-(defun make-card (window)
-  (let ((card (with-introspection-box (card window gtk)
-                :vertical :css-class "card" :attach :set-child)))
-    (with-introspection-properties
-        (card :margin-start 12 :margin-end 12
-              :margin-top 12 :margin-bottom 12)
-      (make-panel card)
+(defun make-card-body (card window)
+  (declare (ignore window))
+  (progn
       (let ((card-content (with-introspection-box (card-content card gtk)
                             :vertical :css-class "card-content")))
         ;; Cycling noise grid.
@@ -350,8 +249,7 @@ the name; COPYABLE marks the value and copies it on click."
                                :halign :start)))
                   (set-introspection-property label 'valign
                                               (gir:nget gtk "Align" :start))
-                  (append-introspection-children blocks label))))))))
-    card))
+                  (append-introspection-children blocks label)))))))))
 
 ;;;; --- application --------------------------------------------------------
 
@@ -362,8 +260,7 @@ the name; COPYABLE marks the value and copies it on click."
      :css-file *style-path*)
     (application window)
   (load-introspection-css-data ((gir:invoke (window 'get-display))
-                                ".panel-active { min-width: 5px; background-color: #3353F3; }"
-                                gtk))
-  (make-card window))
+                                *panel-active-css* gtk))
+  (make-card window "NETWORK" #'make-card-body))
 
 (main)

@@ -12,21 +12,12 @@
 (load (or (uiop:getenv "DSL_KIT_LOAD")
           "/usr/local/lib/domain-specific-language-lisp/load.lisp"))
 (use-package :dsl-kit)
-(load (merge-pathnames "support.lisp"
+(load (merge-pathnames "card-kit.lisp"
                        (or *load-truename* *default-pathname-defaults*)))
 
 (define-introspection-namespaces
   (gtk "Gtk" "4.0")
   (glib "GLib" "2.0"))
-
-(defparameter *asset-dir*
-  (merge-pathnames #P"../assets/"
-                   (or *load-truename* *default-pathname-defaults*)))
-
-(defparameter *style-path*
-  (merge-pathnames "style.css"
-                   (make-pathname :name nil :type nil
-                                  :defaults *load-truename*)))
 
 (defparameter *data-grid-paths*
   (list (namestring (merge-pathnames "DataGrid-variant1.svg" *asset-dir*))
@@ -63,73 +54,6 @@
        (call-introspection-method picture 'set-filename (nth index paths))))))
 
 ;;;; --- widgets ------------------------------------------------------------
-
-(defun make-entry (parent entry-name entry-value
-                   &key important copyable (font-size nil))
-  "NAME: over VALUE, the shape of helper/create-entry-content.tsx."
-  (let ((row (with-introspection-box (row parent gtk) :vertical :spacing 1)))
-    (let ((name-row (with-introspection-box (name-row row gtk)
-                      :horizontal :spacing 2)))
-      (set-introspection-property name-row 'halign (gir:nget gtk "Align" :start))
-      (when important
-        (append-introspection-children
-         name-row
-         (make-introspection-image gtk
-                                   (namestring (merge-pathnames
-                                                "ornament/ornament5.svg"
-                                                *asset-dir*))
-                                   :pixel-size 9
-                                   :css-class "filter-bright")))
-      (append-introspection-children
-       name-row
-       (with-introspection-label (name-label gtk (format nil "~a:" entry-name))
-         :halign :start
-         :css-classes '("alt-start-animation"))))
-    (let ((value-row (with-introspection-box (value-row row gtk)
-                       :horizontal :spacing 4)))
-      (set-introspection-property value-row 'halign (gir:nget gtk "Align" :start))
-      (let ((value-label
-              (with-introspection-label (value-label gtk (or entry-value ""))
-                :halign :start
-                :css-classes (if copyable
-                                 '("value" "start-animation" "copyable")
-                                 '("value" "start-animation")))))
-        (set-introspection-property value-label 'hexpand t)
-        (when font-size
-          (gir:invoke (value-label 'add-css-class)
-                      (format nil "entry-font-~a" font-size)))
-        (when copyable
-          (let ((gesture (gir:invoke (gtk "GestureClick" 'new))))
-            (connect-introspection-signal
-             gesture "pressed"
-             (lambda (&rest arguments)
-               (declare (ignore arguments))
-               (let* ((display (gir:invoke (gtk "Display" 'get-default)))
-                      (clipboard (gir:invoke (display 'get-clipboard))))
-                 (gir:invoke (clipboard 'set-text) (or entry-value "")))))
-            (gir:invoke (value-label 'add-controller) gesture)))
-        (append-introspection-children value-row value-label)))
-    row))
-
-(defun make-panel (parent)
-  (let ((panel (with-introspection-box (panel parent gtk)
-                 :horizontal :css-class "panel")))
-    (let ((indicator (with-introspection-box (indicator panel gtk) :horizontal)))
-      (set-introspection-property indicator 'width-request 5)
-      (gir:invoke (indicator 'add-css-class) "panel-active"))
-    (let ((overlay (with-introspection-box (overlay panel gtk) :horizontal)))
-      (let ((content (with-introspection-box (content overlay gtk)
-                       :horizontal :spacing 5 :css-class "content")))
-        (append-introspection-children
-         content
-         (make-introspection-image gtk
-                                   (namestring (merge-pathnames
-                                                "decoration.svg" *asset-dir*))
-                                   :pixel-size 16)
-         (with-introspection-label (title gtk "FILESYSTEM") :halign :start))
-        (let ((spacer (with-introspection-box (spacer content gtk) :horizontal)))
-          (set-introspection-property spacer 'hexpand t))))
-    panel))
 
 ;;;; --- graphs -------------------------------------------------------------
 
@@ -200,13 +124,9 @@
 
 ;;;; --- card ---------------------------------------------------------------
 
-(defun make-card (window)
-  (let ((card (with-introspection-box (card window gtk)
-                :vertical :css-class "card" :attach :set-child)))
-    (with-introspection-properties
-        (card :margin-start 12 :margin-end 12
-              :margin-top 12 :margin-bottom 12)
-      (make-panel card)
+(defun make-card-body (card window)
+  (declare (ignore window))
+  (progn
       (let ((card-content (with-introspection-box (card-content card gtk)
                             :vertical :css-class "card-content")))
         (make-graph-area card-content)
@@ -261,8 +181,7 @@
                                :halign :start)))
                   (set-introspection-property label 'valign
                                               (gir:nget gtk "Align" :start))
-                  (append-introspection-children blocks label))))))))
-    card))
+                  (append-introspection-children blocks label)))))))))
 
 ;;;; --- application --------------------------------------------------------
 
@@ -274,11 +193,11 @@
     (application window)
   (load-introspection-css-data ((gir:invoke (window 'get-display))
                                 (concatenate 'string
-                                 ".panel-active { min-width: 5px; background-color: #3353F3; }"
+                                 *panel-active-css*
                                  ".graph-title-8 { font-size: 8.3px; }"
                                  ".entry-font-8 { font-size: 8px; }")
                                 gtk))
-  (make-card window)
+  (make-card window "FILESYSTEM" #'make-card-body)
   (start-graph-timers)
   (add-repeating-timeout 800 #'poll-graph-state))
 
