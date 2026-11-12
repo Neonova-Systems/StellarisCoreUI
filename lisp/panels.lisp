@@ -16,17 +16,6 @@
   (gio "Gio" "2.0")
   (glib "GLib" "2.0"))
 
-(defun box-children (box)
-  "Every child of BOX, in order. GTK 4 has no children accessor."
-  (let ((child (call-introspection-method box 'get-first-child))
-        (children '()))
-    (loop while child
-          do (push child children)
-             (setf child (call-introspection-method child 'get-next-sibling)))
-    (nreverse children)))
-
-;;;; --- decorations --------------------------------------------------------
-
 (defun make-ornaments (parent)
   "The protocol-access strip above the cards."
   (let ((row (with-introspection-box (row parent gtk)

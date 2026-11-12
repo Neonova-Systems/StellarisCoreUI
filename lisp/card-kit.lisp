@@ -82,6 +82,15 @@ A corner not in the list stays square. BACKGROUND and BORDER are
   (let ((drawer (trampoline-function data)))
     (funcall drawer cr width height)))
 
+(defun box-children (box)
+  "Every child of BOX, in order. GTK 4 has no children accessor."
+  (let ((child (call-introspection-method box 'get-first-child))
+        (children '()))
+    (loop while child
+          do (push child children)
+             (setf child (call-introspection-method child 'get-next-sibling)))
+    (nreverse children)))
+
 ;;;; --- entries ------------------------------------------------------------
 
 (defun make-entry (parent entry-name entry-value
