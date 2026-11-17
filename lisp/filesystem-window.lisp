@@ -69,6 +69,7 @@
      (run-command-async
       "awk '/^MemTotal:/ { total=$2 } /^MemAvailable:/ { avail=$2 } END { if (total > 0) printf \"%.2f\\n\", (total - avail) / total }' /proc/meminfo"
       (lambda (output)
+        (check-type output string "shell output")
         (let ((value (ignore-errors (read-from-string output))))
           (when (and *memory-sparkline* (numberp value))
             (sparkline-push *memory-sparkline* (float value 1.0d0) 20)
@@ -82,6 +83,7 @@
                            "../scripts/read_ratio.py"
                            (or *load-truename* *default-pathname-defaults*))))
       (lambda (output)
+        (check-type output string "shell output")
         (let ((value (ignore-errors (read-from-string output))))
           (when (and *read-sparkline* (numberp value))
             (sparkline-push *read-sparkline* (float value 1.0d0) 40)
@@ -95,6 +97,7 @@
                            "../scripts/write_ratio.py"
                            (or *load-truename* *default-pathname-defaults*))))
       (lambda (output)
+        (check-type output string "shell output")
         (let ((value (ignore-errors (read-from-string output))))
           (when (and *write-sparkline* (numberp value))
             (sparkline-push *write-sparkline* (float value 1.0d0) 40)
@@ -118,6 +121,7 @@
   (run-command-async
    "ags request \"get FilesystemGraph\" 2>/dev/null"
    (lambda (output)
+     (check-type output string "shell output")
      (when *graph-box*
        (set-introspection-property *graph-box* 'visible
                                    (string= (string-downcase output) "true"))))))

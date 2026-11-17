@@ -60,6 +60,7 @@
      (run-command-async
       "mpstat 1 1 | grep 'Average:' | awk '{print (100 - $NF) / 100}'"
       (lambda (output)
+        (check-type output string "shell output")
         (let ((value (ignore-errors (read-from-string output))))
           (when (and *average-sparkline* (numberp value))
             (sparkline-push *average-sparkline* (float value 1.0d0) 30)
@@ -70,6 +71,7 @@
      (run-command-async
       "mpstat -P ALL 1 1 | awk '$2 ~ /^[0-9]+$/ {print $2, (100 - $NF) / 100}'"
       (lambda (output)
+        (check-type output string "shell output")
         (dolist (line (remove "" (uiop:split-string output :separator '(#\Newline))
                               :test #'string=))
           (let* ((parts (uiop:split-string line :separator '(#\Space)))
@@ -113,6 +115,7 @@
   (run-command-async
    "ags request \"get HardwareGraph\" 2>/dev/null"
    (lambda (output)
+     (check-type output string "shell output")
      (when *graph-box*
        (set-introspection-property *graph-box* 'visible
                                    (string= (string-downcase output) "true"))))))

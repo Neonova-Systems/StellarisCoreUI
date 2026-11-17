@@ -38,6 +38,7 @@
 
 (defun run-command-raw (command)
   "Run COMMAND through dash and return its trimmed output, or \"-\"."
+  (check-type command string "a shell command string")
   (handler-case
       (string-trim '(#\Space #\Tab #\Newline)
                    (uiop:run-program (list "dash" "-c" command)
@@ -47,6 +48,7 @@
 
 (defun run-command (command)
   "Run COMMAND and return its output uppercased, or \"-\"."
+  (check-type command string "a shell command string")
   (string-upcase (run-command-raw command)))
 
 ;;;; --- async plumbing -----------------------------------------------------
@@ -58,6 +60,7 @@ add-idle runs on worker threads, so two threads can create a trampoline at
 once. Without the lock an entry can be lost and the callback then calls NIL.")
 
 (defun make-trampoline (function)
+  (check-type function function "a callback function")
   (sb-thread:with-mutex (*trampoline-lock*)
     (gir:make-trampoline function)))
 
@@ -84,6 +87,8 @@ once. Without the lock an entry can be lost and the callback then calls NIL.")
 
 Commands such as mpstat take a full second, so running them inline would
 freeze the window."
+  (check-type command string "a shell command string")
+  (check-type callback function "a callback function")
   (sb-thread:make-thread
    (lambda ()
      (let ((output (run-command-raw command)))
@@ -99,6 +104,8 @@ freeze the window."
 
 (defun add-timeout (delay-ms function)
   "Call FUNCTION once after DELAY-MS on the main loop and return the source id."
+  (check-type delay-ms integer "a delay in milliseconds")
+  (check-type function function "a callback function")
   (gir:invoke (glib 'timeout-add) 0 delay-ms
               (cffi:callback timeout-once-callback)
               (make-trampoline function)
@@ -106,6 +113,8 @@ freeze the window."
 
 (defun add-repeating-timeout (interval-ms function)
   "Call FUNCTION every INTERVAL-MS on the main loop and return the source id."
+  (check-type interval-ms integer "an interval in milliseconds")
+  (check-type function function "a callback function")
   (gir:invoke (glib 'timeout-add) 0 interval-ms
               (cffi:callback timeout-callback)
               (make-trampoline function)

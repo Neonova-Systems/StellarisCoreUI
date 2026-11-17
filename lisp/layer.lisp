@@ -58,7 +58,7 @@
   "Starts the pointer-leave poll once the menu is mapped.")
 
 (cffi:defcallback context-map :void ((window :pointer) (data :pointer))
-  (declare (ignore data))
+  (declare (ignore window data))
   (when *context-close-poll*
     (funcall *context-close-poll*)))
 

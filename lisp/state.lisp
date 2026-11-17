@@ -40,10 +40,16 @@
 ;;; object is a hash table with string keys, an array is a list, and the
 ;;; scalars are strings, numbers, t and nil.
 
-(declaim (ftype (function (t t) t) json-parse-value))
-(declaim (ftype (function (t t) t) json-parse-object))
-(declaim (ftype (function (t t) t) json-parse-array))
-(declaim (ftype (function (t t) t) json-parse-atom))
+(declaim (ftype (function (string integer) (values t integer))
+                json-parse-value))
+(declaim (ftype (function (string integer) (values hash-table integer))
+                json-parse-object))
+(declaim (ftype (function (string integer) (values list integer))
+                json-parse-array))
+;; A JSON atom is T, NIL, a number or an unparsed token string, so T is the
+;; honest value type; the position is always an integer.
+(declaim (ftype (function (string integer) (values t integer))
+                json-parse-atom))
 
 (defun json-skip-whitespace (text position)
   (loop while (and (< position (length text))
@@ -138,6 +144,7 @@
 
 (defun json-read-string (text)
   "Parse TEXT as JSON and return the value."
+  (check-type text string "JSON text")
   (multiple-value-bind (value position) (json-parse-value text 0)
     (declare (ignore position))
     value))
@@ -191,6 +198,8 @@
          (write-string (json-escape (princ-to-string value)) stream)
          (write-char #\" stream)))))
 
+(declaim (ftype (function (t) string) json-write-string))
+
 (defun json-write-string (value)
   (with-output-to-string (stream)
     (json-write-value value stream 0)))
@@ -214,6 +223,7 @@
   "Read FILE-NAME from the cache directory, or return DEFAULT-VALUE.
 
 A missing or unreadable file is written back with the default, like the TSX."
+  (check-type file-name string "a cache file name")
   (let ((pathname (merge-pathnames file-name *cache-dir*)))
     (let ((text (read-file-text pathname)))
       (if (and text (plusp (length (string-trim '(#\Space #\Newline) text))))
@@ -229,12 +239,14 @@ A missing or unreadable file is written back with the default, like the TSX."
 
 (defun write-json (file-name value)
   "Write VALUE as JSON to FILE-NAME in the cache directory."
+  (check-type file-name string "a cache file name")
   (write-file-text (merge-pathnames file-name *cache-dir*)
                    (json-write-string value)))
 
 ;;;; --- cache helpers ------------------------------------------------------
 
 (defun cache-path (file-name)
+  (check-type file-name string "a cache file name")
   (merge-pathnames file-name *cache-dir*))
 
 (defun monitor-cache-file (file-name callback &key (interval-ms 500))

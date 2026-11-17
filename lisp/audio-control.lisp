@@ -68,6 +68,7 @@
   (run-command-async
    "pw-dump 2>/dev/null"
    (lambda (output)
+     (check-type output string "shell output")
      (let* ((objects (handler-case (json-read-string output) (error () nil)))
             (sink-name (and (listp objects) (pw-default-node-name objects "default.audio.sink")))
             (source-name (and (listp objects)

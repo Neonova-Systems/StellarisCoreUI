@@ -73,7 +73,7 @@
          (run-command-async
           (format nil "bash ~aset-innergap-ratio ~a" *script-dir* *inner-gap*)
           (lambda (output)
-            (declare (ignore output))
+            (check-type output string "shell output")
             (refresh-gaps))))))))
 
 ;;;; --- brightness ---------------------------------------------------------
@@ -82,6 +82,7 @@
   (run-command-async
    (format nil "bash ~aget-brightness" *script-dir*)
    (lambda (output)
+     (check-type output string "shell output")
      (let ((value (ignore-errors (parse-integer (string-trim " " output)
                                                 :junk-allowed t))))
        (if value
@@ -104,6 +105,7 @@
          (run-command-async
           (format nil "bash ~aset-brightness ~a" *script-dir* *brightness*)
           (lambda (output)
+            (check-type output string "shell output")
             ;; The script floors 0 to 1 and echoes what the device accepted.
             (let ((applied (ignore-errors
                              (parse-integer (string-trim " " output)

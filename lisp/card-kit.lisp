@@ -301,8 +301,7 @@ BODY builds the card content, usually a card-content box."
 ;;; with fallback timeouts; here the same happens on notify::width plus a few
 ;;; short retries, because the first allocation can report zero.
 
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (defstruct segmented-slider
+(defstruct segmented-slider
   overlay
   track
   segments
@@ -311,7 +310,7 @@ BODY builds the card content, usually a card-content box."
   (on-change nil)
   (count 0)
   (dragging nil)
-  (drag-start-x 0.0d0)))
+  (drag-start-x 0.0d0))
 
 (defun slider-fill-count (slider)
   "How many segments the current value fills."
